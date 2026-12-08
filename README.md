@@ -1,7 +1,12 @@
-# Veyra — backend do piloto (base)
+# Veyra — app web + backend do piloto
 
-Base simples e documentada para a operação pública futura da Veyra.
-**Nada aqui está publicado**: é código local, sem custo, pronto para hospedar quando André aprovar.
+Backend e interface pública mobile-first do piloto Veyra, servidos na mesma origem.
+O serviço foi publicado no Render Free em **https://veyra-backend-fdnv.onrender.com**
+e o endpoint `/health` respondeu OK. A interface nova fica em `/` e usa as rotas reais
+desta API para cadastro/login, pedidos, aceite/recusa, status e Pix manual assistido.
+
+> Transparência: piloto em estruturação na capital de São Paulo. Ainda não há promessa
+> de volume, renda, contratação ou parcerias. Pix é manual assistido, sem confirmação automática.
 
 - Node.js ≥ 20, **sem dependências externas** (`npm install` não é necessário).
 - Autenticação por perfil: `courier` (entregador), `store` (loja), `admin`.
@@ -12,6 +17,13 @@ Base simples e documentada para a operação pública futura da Veyra.
 - Pix **manual assistido**: loja vê instruções, marca como pago; admin confirma recebimento.
   Recebedor: André Valêncio Ferreira de Campos · Banco: Nubank. A chave vem da variável `PIX_KEY` (não fica no código).
 - Termos/privacidade resumidos em `GET /terms` e `GET /privacy` (ver `docs/`).
+- Interface em `public/index.html`, servida em `GET /`, mobile-first e em pt-BR:
+  entregador protagonista, preferência por veículos elétricos sem excluir outros veículos,
+  cadastro/login de entregador e loja, sessão no aparelho, cotação, criação/listagem de
+  pedidos, ofertas com repasse/distância/coleta/entrega antes do aceite, aceite/recusa,
+  avanço coletado/entregue, visualização do Pix e marcação como pago pela loja.
+  Admin entra pelo mesmo login quando `ADMIN_EMAIL`/`ADMIN_PASSWORD` estiverem configurados
+  no ambiente; não há senha padrão nem cadastro público de admin.
 - Banco em arquivo JSON (`DATA_FILE`) para o piloto; migrar para PostgreSQL ao escalar.
 
 ## Rodar localmente
@@ -21,7 +33,8 @@ cd veyra-backend
 cp .env.example .env   # preencha os valores (nunca commite o .env)
 # carregue as variáveis do seu jeito; ex. simples:
 AUTH_SECRET=segredo-longo ADMIN_EMAIL=voce@exemplo.com ADMIN_PASSWORD='senha-forte' PIX_KEY='sua-chave' npm start
-# http://localhost:3000/health
+# http://localhost:3000/       (interface)
+# http://localhost:3000/health (API)
 ```
 
 ## Testes
@@ -34,6 +47,7 @@ npm test
 
 | Método | Rota | Quem | Descrição |
 |---|---|---|---|
+| GET | `/` | público | interface web do app Veyra |
 | GET | `/health` | público | saúde do serviço |
 | GET | `/settings` | público | tarifa + recebedor/banco do Pix (sem a chave) |
 | GET | `/quote?distanceKm=4.2` | público | cotação |
@@ -58,15 +72,17 @@ Autenticação: header `Authorization: Bearer <token>`.
 Ver `.env.example`: `PORT`, `AUTH_SECRET`, `DATA_FILE`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`,
 `PIX_KEY`, `PIX_RECEIVER`, `PIX_BANK`.
 
-## Hospedagem (passos, quando André aprovar — pode ter custo)
+## Hospedagem atual
 
-1. Criar conta numa hospedagem Node (ex.: Render, Railway, Fly.io, VPS) **na conta do André/empresa**.
-2. Subir esta pasta (git ou upload), comando de start `npm start`, Node ≥ 20.
-3. Configurar as variáveis de ambiente acima na hospedagem (segredos só lá).
-4. Garantir disco persistente para `DATA_FILE` ou migrar para PostgreSQL gerenciado.
-5. Apontar o domínio: criar registro DNS (ex.: `api.veyra.app.br` → hospedagem) no Registro.br.
-6. Ativar HTTPS (a hospedagem costuma emitir certificado automaticamente).
-7. Testar `/health`, cadastro, pedido e Pix com valores pequenos antes de divulgar.
+- Render Free: **https://veyra-backend-fdnv.onrender.com**
+- Start: `npm start` · Node ≥ 20.
+- `AUTH_SECRET` e Pix foram configurados no ambiente do Render; segredos não ficam no código.
+- Para publicar esta interface, enviar o conteúdo atualizado ao repositório GitHub ligado
+  ao Render e aguardar o deploy automático/manual. Este pacote local, sozinho, não faz deploy.
+- Limitações do piloto: o plano Free pode dormir após inatividade e demorar para acordar;
+  o banco JSON em `DATA_FILE` não substitui banco gerenciado/persistente para operação em escala;
+  ainda faltam senha admin configurada, confirmação automática de Pix, GPS/rotas reais,
+  notificações, verificação documental e revisão jurídica completa.
 
 ## Checklist Play Store (quando André aprovar)
 
@@ -78,10 +94,11 @@ Ver `.env.example`: `PORT`, `AUTH_SECRET`, `DATA_FILE`, `ADMIN_EMAIL`, `ADMIN_PA
 - [ ] Teste fechado com entregadores/lojas reais do piloto antes da produção.
 - [ ] Revisão do Google (pode levar dias; não é instantâneo).
 
-## O que ainda depende de André
+## Próximos passos reais
 
-- Conta de hospedagem (e eventual custo mensal aprovado por ele).
-- Apontar o domínio `veyra.app.br`/`api.veyra.app.br` para a hospedagem.
-- Conta Play Store (US$ 25) e envio para revisão.
-- Confirmar a chave Pix oficial na variável `PIX_KEY` da hospedagem.
-- Revisão jurídica de termos/privacidade antes da operação pública.
+- Enviar este pacote ao GitHub ligado ao Render para a interface nova entrar no ar.
+- Configurar `ADMIN_EMAIL`/`ADMIN_PASSWORD` no Render com senha definida por André.
+- Apontar `veyra.app.br` ou um subdomínio para este serviço, se André aprovar.
+- Migrar dados para banco persistente/gerenciado antes de volume real.
+- Conta Play Store (US$ 25), empacotamento e revisão do Google.
+- Revisão jurídica de termos/privacidade antes da operação pública ampla.
