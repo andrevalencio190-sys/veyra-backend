@@ -1,9 +1,692 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Veyra — piloto</title></head>
-<body style="font-family:system-ui;max-width:640px;margin:40px auto;padding:0 16px">
-<h1>Veyra</h1>
-<p>Piloto de entregas urbanas na capital de São Paulo, em estruturação.</p>
-<p>Tarifa: base R$ 5,00 + R$ 1,90/km · mínimo R$ 10,00 · comissão 25%.</p>
-<p>API: <a href="/health">/health</a> · <a href="/terms">termos</a> · <a href="/privacy">privacidade</a></p>
-</body></html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#073b2d">
+  <meta name="description" content="Veyra — piloto de entregas urbanas na capital de São Paulo, com valor, distância e rota visíveis antes do aceite.">
+  <title>Veyra — piloto de entregas</title>
+  <style>
+    :root {
+      --green-950:#052e24; --green-900:#073b2d; --green-700:#0b6b4f; --green-500:#16a36f;
+      --lime:#b7f36d; --mint:#e7f8ef; --ink:#10231c; --muted:#5d7168; --line:#d9e8df;
+      --paper:#f7fbf8; --white:#fff; --amber:#fff4d6; --amber-ink:#745400; --red:#b42318;
+      --shadow:0 18px 45px rgba(5,46,36,.14); --radius:22px;
+    }
+    * { box-sizing:border-box; }
+    html { scroll-behavior:smooth; }
+    body {
+      margin:0; color:var(--ink); background:
+        radial-gradient(circle at 90% -5%, rgba(183,243,109,.5), transparent 34rem),
+        linear-gradient(180deg,#eaf7ef 0,#f7fbf8 34rem);
+      font-family:Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height:1.45;
+    }
+    button, input, select, textarea { font:inherit; }
+    button { cursor:pointer; }
+    button:disabled { cursor:wait; opacity:.65; }
+    a { color:var(--green-700); font-weight:700; }
+    .wrap { width:min(100% - 28px, 820px); margin-inline:auto; }
+    .topbar {
+      position:sticky; top:0; z-index:20; backdrop-filter:blur(16px);
+      background:rgba(247,251,248,.88); border-bottom:1px solid rgba(11,107,79,.12);
+    }
+    .topbar-inner { min-height:64px; display:flex; align-items:center; justify-content:space-between; gap:14px; }
+    .brand { display:flex; align-items:center; gap:10px; font-weight:950; letter-spacing:-.04em; font-size:1.55rem; color:var(--green-950); }
+    .brand-mark {
+      width:40px; height:40px; display:grid; place-items:center; border-radius:13px;
+      color:var(--green-950); background:var(--lime); box-shadow:inset 0 -5px 0 rgba(5,46,36,.12);
+      font-size:1.25rem;
+    }
+    .pilot-pill { padding:7px 10px; border:1px solid var(--line); border-radius:999px; background:#fff; color:var(--green-900); font-size:.78rem; font-weight:850; text-align:center; }
+    .hero { padding:34px 0 20px; }
+    .eyebrow { color:var(--green-700); font-size:.78rem; font-weight:950; letter-spacing:.14em; text-transform:uppercase; }
+    h1 { margin:8px 0 12px; max-width:680px; color:var(--green-950); font-size:clamp(2.35rem,11vw,4.8rem); line-height:.96; letter-spacing:-.065em; }
+    h1 .highlight { color:var(--green-500); }
+    .hero p { max-width:650px; margin:0; color:#355349; font-size:1.08rem; }
+    .hero-grid { display:grid; gap:14px; margin-top:24px; }
+    .hero-card {
+      border:1px solid rgba(11,107,79,.14); border-radius:var(--radius); padding:18px;
+      background:rgba(255,255,255,.82); box-shadow:0 10px 30px rgba(5,46,36,.07);
+    }
+    .hero-card strong { display:block; color:var(--green-950); font-size:1.05rem; }
+    .hero-card span { color:var(--muted); font-size:.94rem; }
+    .price-line { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+    .chip { display:inline-flex; align-items:center; gap:6px; padding:8px 11px; border-radius:999px; background:var(--mint); color:var(--green-900); font-size:.86rem; font-weight:800; }
+    .notice {
+      margin:18px 0; padding:15px 16px; border:1px solid #f0d48a; border-radius:18px;
+      background:var(--amber); color:var(--amber-ink); font-size:.94rem;
+    }
+    .notice strong { color:#553d00; }
+    .panel {
+      margin:18px 0 28px; padding:20px; border:1px solid rgba(11,107,79,.14);
+      border-radius:28px; background:var(--white); box-shadow:var(--shadow);
+    }
+    .panel h2 { margin:0 0 6px; color:var(--green-950); font-size:1.65rem; letter-spacing:-.035em; }
+    .panel h3 { margin:24px 0 10px; color:var(--green-950); font-size:1.2rem; }
+    .muted { color:var(--muted); }
+    .small { font-size:.88rem; }
+    .tabs, .segmented { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:5px; border-radius:16px; background:var(--mint); }
+    .tabs { margin:18px 0 14px; }
+    .tab, .segment {
+      min-height:46px; border:0; border-radius:12px; background:transparent; color:var(--green-900); font-weight:900;
+    }
+    .tab[aria-selected="true"], .segment[aria-pressed="true"] { background:var(--green-900); color:#fff; box-shadow:0 6px 16px rgba(5,46,36,.2); }
+    form { display:grid; gap:14px; }
+    label { display:grid; gap:7px; color:var(--green-950); font-weight:850; }
+    label span { font-size:.92rem; }
+    input, select, textarea {
+      width:100%; min-height:52px; padding:13px 14px; border:1.5px solid var(--line); border-radius:15px;
+      background:#fbfefd; color:var(--ink); outline:none;
+    }
+    textarea { min-height:84px; resize:vertical; }
+    input:focus, select:focus, textarea:focus { border-color:var(--green-500); box-shadow:0 0 0 4px rgba(22,163,111,.14); }
+    .two { display:grid; gap:14px; }
+    .check { display:flex; align-items:flex-start; gap:10px; font-weight:750; }
+    .check input { width:22px; min-height:22px; margin-top:1px; accent-color:var(--green-700); }
+    .btn {
+      min-height:52px; padding:12px 18px; border:0; border-radius:16px;
+      background:var(--green-700); color:#fff; font-weight:950; box-shadow:0 10px 22px rgba(11,107,79,.22);
+    }
+    .btn:hover { background:var(--green-900); }
+    .btn.secondary { background:var(--mint); color:var(--green-900); box-shadow:none; border:1px solid var(--line); }
+    .btn.ghost { background:transparent; color:var(--green-700); box-shadow:none; border:1px solid var(--line); }
+    .btn.danger { background:#fff1f0; color:var(--red); box-shadow:none; border:1px solid #ffd2cc; }
+    .btn.small-btn { min-height:44px; padding:9px 13px; border-radius:13px; font-size:.92rem; }
+    .actions { display:flex; flex-wrap:wrap; gap:10px; }
+    .actions .btn { flex:1 1 150px; }
+    .message { display:none; margin:14px 0; padding:13px 15px; border-radius:15px; font-weight:750; }
+    .message.show { display:block; }
+    .message.error { background:#fff1f0; color:var(--red); border:1px solid #ffd2cc; }
+    .message.success { background:var(--mint); color:var(--green-900); border:1px solid #bfe8d2; }
+    .session-head { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; }
+    .avatar {
+      width:52px; height:52px; flex:0 0 auto; display:grid; place-items:center; border-radius:17px;
+      background:var(--lime); color:var(--green-950); font-size:1.45rem; font-weight:950;
+    }
+    .session-title { display:flex; gap:13px; align-items:center; min-width:0; }
+    .session-title h2 { overflow-wrap:anywhere; }
+    .quote {
+      display:grid; gap:8px; padding:16px; border-radius:18px; background:var(--green-950); color:#dff7e9;
+    }
+    .quote strong { color:#fff; font-size:1.55rem; letter-spacing:-.03em; }
+    .quote-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+    .quote-grid div { padding-top:10px; border-top:1px solid rgba(255,255,255,.18); }
+    .quote-grid span { display:block; color:#a9d8c2; font-size:.76rem; font-weight:800; text-transform:uppercase; letter-spacing:.06em; }
+    .quote-grid b { color:#fff; }
+    .orders { display:grid; gap:14px; }
+    .order {
+      padding:17px; border:1px solid var(--line); border-radius:22px; background:#fbfefd;
+    }
+    .order-top { display:flex; justify-content:space-between; align-items:flex-start; gap:14px; }
+    .payout { color:var(--green-950); font-size:1.7rem; line-height:1; font-weight:950; letter-spacing:-.04em; }
+    .payout-label { color:var(--muted); font-size:.78rem; font-weight:900; text-transform:uppercase; letter-spacing:.07em; }
+    .status { flex:0 0 auto; padding:6px 9px; border-radius:999px; background:var(--mint); color:var(--green-900); font-size:.78rem; font-weight:950; }
+    .status.pending { background:var(--amber); color:var(--amber-ink); }
+    .route { display:grid; gap:10px; margin:16px 0; }
+    .route-point { display:grid; grid-template-columns:28px 1fr; gap:10px; align-items:start; }
+    .dot { width:28px; height:28px; display:grid; place-items:center; border-radius:50%; background:var(--green-900); color:#fff; font-size:.78rem; font-weight:950; }
+    .dot.end { background:var(--lime); color:var(--green-950); }
+    .route-point span { display:block; color:var(--muted); font-size:.78rem; font-weight:900; text-transform:uppercase; letter-spacing:.06em; }
+    .route-point strong { overflow-wrap:anywhere; }
+    .meta { display:flex; flex-wrap:wrap; gap:7px; margin:12px 0; }
+    .meta span { padding:6px 9px; border-radius:999px; background:#eef6f1; color:#355349; font-size:.82rem; font-weight:800; }
+    .empty { padding:24px 18px; border:1.5px dashed #bcd8c8; border-radius:20px; text-align:center; color:var(--muted); background:#fbfefd; }
+    .payment-box { margin-top:14px; padding:15px; border-radius:17px; background:var(--amber); color:var(--amber-ink); }
+    .payment-box strong { color:#553d00; }
+    .pix-key { display:block; margin:10px 0; padding:12px; border-radius:12px; background:#fff; color:var(--ink); overflow-wrap:anywhere; font-weight:850; }
+    .stats { display:grid; grid-template-columns:repeat(2,1fr); gap:11px; margin-top:16px; }
+    .stat { padding:15px; border-radius:18px; background:var(--mint); }
+    .stat span { display:block; color:var(--muted); font-size:.78rem; font-weight:900; text-transform:uppercase; letter-spacing:.06em; }
+    .stat strong { color:var(--green-950); font-size:1.35rem; }
+    footer { padding:10px 0 42px; color:var(--muted); font-size:.92rem; }
+    footer .links { display:flex; flex-wrap:wrap; gap:16px; margin-bottom:12px; }
+    dialog { width:min(calc(100% - 28px), 640px); border:0; border-radius:24px; padding:24px; color:var(--ink); box-shadow:var(--shadow); }
+    dialog::backdrop { background:rgba(5,46,36,.55); }
+    dialog h2 { margin-top:0; color:var(--green-950); }
+    .hidden { display:none !important; }
+    @media (min-width:640px) {
+      .hero { padding-top:54px; }
+      .hero-grid { grid-template-columns:repeat(3,1fr); }
+      .panel { padding:28px; }
+      .two { grid-template-columns:1fr 1fr; }
+      .stats { grid-template-columns:repeat(4,1fr); }
+    }
+    @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">V</span>Veyra</div>
+      <div class="pilot-pill">Piloto · Capital de São Paulo</div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero" aria-labelledby="titulo">
+      <div class="eyebrow">Entregador no centro</div>
+      <h1 id="titulo">Veja antes. <span class="highlight">Decida melhor.</span></h1>
+      <p>Na Veyra, o entregador vê valor, distância, coleta e entrega antes de aceitar. Lojas pedem com preço claro e pagamento Pix manual assistido.</p>
+      <div class="price-line" aria-label="Tarifa do piloto">
+        <span class="chip">Base R$ 5,00</span>
+        <span class="chip">+ R$ 1,90/km</span>
+        <span class="chip">Mínimo R$ 10,00</span>
+        <span class="chip">Comissão 25%</span>
+      </div>
+      <div class="hero-grid">
+        <article class="hero-card"><strong>Transparência real</strong><span>Valor do repasse e rota aparecem antes do aceite.</span></article>
+        <article class="hero-card"><strong>Preferência por elétricos</strong><span>Bikes, motos, carros e vans elétricas são incentivados, sem excluir outros veículos.</span></article>
+        <article class="hero-card"><strong>Parceria de verdade</strong><span>Uma cultura que valoriza quem entrega e quem vende na cidade.</span></article>
+      </div>
+      <div class="notice"><strong>Transparência:</strong> o piloto está em estruturação na capital de São Paulo. Ainda não prometemos volume, renda, contratação ou parcerias. O Pix é manual assistido e precisa de conferência/confirmação.</div>
+    </section>
+
+    <section id="authPanel" class="panel" aria-labelledby="authTitle">
+      <h2 id="authTitle">Entrar na Veyra</h2>
+      <p class="muted">Use a mesma conta para acompanhar seus pedidos neste aparelho.</p>
+      <div id="authMessage" class="message" role="status" aria-live="polite"></div>
+
+      <div class="tabs" role="tablist" aria-label="Acesso">
+        <button id="loginTab" class="tab" type="button" role="tab" aria-selected="true">Entrar</button>
+        <button id="registerTab" class="tab" type="button" role="tab" aria-selected="false">Criar conta</button>
+      </div>
+
+      <form id="loginForm">
+        <label><span>E-mail</span><input name="email" type="email" autocomplete="email" required placeholder="voce@exemplo.com"></label>
+        <label><span>Senha</span><input name="password" type="password" autocomplete="current-password" required placeholder="Sua senha"></label>
+        <button class="btn" type="submit">Entrar</button>
+        <p class="muted small">Admin também entra por aqui, usando a conta criada pelo ambiente do servidor. Não existe cadastro público de admin.</p>
+      </form>
+
+      <form id="registerForm" class="hidden">
+        <div>
+          <p class="small muted" style="margin:0 0 8px;font-weight:850">Eu sou</p>
+          <div class="segmented" aria-label="Tipo de conta">
+            <button class="segment" type="button" data-role="courier" aria-pressed="true">Entregador</button>
+            <button class="segment" type="button" data-role="store" aria-pressed="false">Loja</button>
+          </div>
+        </div>
+        <label><span id="nameLabel">Seu nome</span><input name="name" autocomplete="name" required placeholder="Nome completo"></label>
+        <label id="storeNameField" class="hidden"><span>Nome da loja</span><input name="storeName" autocomplete="organization" placeholder="Nome da loja"></label>
+        <div class="two">
+          <label><span>E-mail</span><input name="email" type="email" autocomplete="email" required placeholder="voce@exemplo.com"></label>
+          <label><span>Telefone (opcional)</span><input name="phone" type="tel" autocomplete="tel" placeholder="(11) 99999-9999"></label>
+        </div>
+        <div id="courierFields">
+          <label><span>Veículo</span>
+            <select name="vehicle">
+              <option value="bike">Bike</option>
+              <option value="moto">Moto</option>
+              <option value="carro">Carro</option>
+              <option value="van">Van</option>
+              <option value="outro">Outro</option>
+            </select>
+          </label>
+          <label class="check" style="margin-top:14px"><input name="electric" type="checkbox"><span>Meu veículo é elétrico 🌱</span></label>
+        </div>
+        <label><span>Senha</span><input name="password" type="password" autocomplete="new-password" minlength="8" required placeholder="Pelo menos 8 caracteres"></label>
+        <button class="btn" type="submit">Criar conta e entrar</button>
+        <p class="muted small">Ao criar a conta, você concorda com os <button type="button" class="legal-link" data-legal="terms" style="border:0;background:none;padding:0;color:var(--green-700);font-weight:850;text-decoration:underline">termos</button> e a <button type="button" class="legal-link" data-legal="privacy" style="border:0;background:none;padding:0;color:var(--green-700);font-weight:850;text-decoration:underline">privacidade</button> do piloto.</p>
+      </form>
+    </section>
+
+    <section id="appPanel" class="panel hidden" aria-labelledby="appTitle">
+      <div class="session-head">
+        <div class="session-title">
+          <div id="avatar" class="avatar" aria-hidden="true">V</div>
+          <div>
+            <h2 id="appTitle">Olá!</h2>
+            <div id="sessionMeta" class="muted small"></div>
+          </div>
+        </div>
+        <button id="logoutBtn" class="btn ghost small-btn" type="button">Sair</button>
+      </div>
+      <div id="appMessage" class="message" role="status" aria-live="polite"></div>
+
+      <div id="storeArea" class="hidden">
+        <h3>Nova entrega</h3>
+        <form id="orderForm">
+          <label><span>Ponto de coleta</span><input name="pickup" required placeholder="Ex.: Rua Augusta, 1000 — Consolação"></label>
+          <label><span>Ponto de entrega</span><input name="dropoff" required placeholder="Ex.: Av. Paulista, 500 — Bela Vista"></label>
+          <div class="two">
+            <label><span>Distância estimada (km)</span><input id="distanceInput" name="distanceKm" inputmode="decimal" required placeholder="Ex.: 4,2"></label>
+            <label><span>O que vai entregar? (opcional)</span><input name="description" placeholder="Ex.: documento, comida, encomenda"></label>
+          </div>
+          <div id="quoteBox" class="quote" aria-live="polite">
+            <span>Informe a distância para ver o preço.</span>
+          </div>
+          <button class="btn" type="submit">Criar pedido</button>
+        </form>
+        <h3>Meus pedidos</h3>
+        <div class="actions" style="margin-bottom:14px"><button class="btn secondary small-btn refresh-orders" type="button">Atualizar pedidos</button></div>
+        <div id="storeOrders" class="orders"></div>
+      </div>
+
+      <div id="courierArea" class="hidden">
+        <h3>Ofertas para você</h3>
+        <p class="muted small">Confira repasse, distância, coleta e entrega antes de aceitar.</p>
+        <div class="actions" style="margin-bottom:14px"><button class="btn secondary small-btn refresh-orders" type="button">Atualizar ofertas</button></div>
+        <div id="courierOffers" class="orders"></div>
+        <h3>Minhas entregas</h3>
+        <div id="courierOrders" class="orders"></div>
+      </div>
+
+      <div id="adminArea" class="hidden">
+        <h3>Visão do admin</h3>
+        <div id="adminStats" class="stats"></div>
+        <h3>Todos os pedidos</h3>
+        <div class="actions" style="margin-bottom:14px"><button class="btn secondary small-btn refresh-orders" type="button">Atualizar pedidos</button></div>
+        <div id="adminOrders" class="orders"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <div class="links">
+      <button type="button" class="legal-link" data-legal="terms" style="border:0;background:none;padding:0;color:var(--green-700);font-weight:850">Termos</button>
+      <button type="button" class="legal-link" data-legal="privacy" style="border:0;background:none;padding:0;color:var(--green-700);font-weight:850">Privacidade</button>
+      <span id="settingsLine">Tarifa base R$ 5,00 + R$ 1,90/km · mínimo R$ 10,00 · comissão 25%.</span>
+    </div>
+    <p>Veyra em estruturação para o piloto na capital de São Paulo. Preferência por veículos elétricos, com respeito a todos os entregadores.</p>
+  </footer>
+
+  <dialog id="legalDialog">
+    <h2 id="legalTitle">Documento</h2>
+    <p id="legalText"></p>
+    <form method="dialog"><button class="btn" type="submit">Fechar</button></form>
+  </dialog>
+
+  <script>
+    const $ = (selector, root = document) => root.querySelector(selector);
+    const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+    const money = (cents) => (Number(cents || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[char]));
+    const roleLabel = { courier: 'Entregador', store: 'Loja', admin: 'Admin' };
+    const statusLabel = {
+      open: 'Aberto', accepted: 'Aceito', collected: 'Coletado',
+      delivered: 'Entregue', cancelled: 'Cancelado'
+    };
+    const paymentLabel = {
+      pending: 'Pix pendente', marked_paid: 'Pix marcado como pago', confirmed: 'Pix confirmado'
+    };
+
+    let session = null;
+    try { session = JSON.parse(localStorage.getItem('veyra_session') || 'null'); } catch { session = null; }
+    let registerRole = 'courier';
+    let orders = [];
+    let quoteTimer = null;
+    let refreshTimer = null;
+
+    async function api(path, options = {}) {
+      const headers = { ...(options.headers || {}) };
+      if (options.body !== undefined) headers['content-type'] = 'application/json';
+      if (session?.token) headers.authorization = `Bearer ${session.token}`;
+      const response = await fetch(path, {
+        method: options.method || (options.body !== undefined ? 'POST' : 'GET'),
+        headers,
+        body: options.body !== undefined ? JSON.stringify(options.body) : undefined
+      });
+      let data = {};
+      try { data = await response.json(); } catch { data = {}; }
+      if (!response.ok) throw new Error(data.error || 'Não foi possível concluir agora. Tente novamente.');
+      return data;
+    }
+
+    function showMessage(element, text, type = 'error') {
+      element.textContent = text;
+      element.className = `message show ${type}`;
+    }
+    function clearMessage(element) {
+      element.textContent = '';
+      element.className = 'message';
+    }
+    function setBusy(form, busy) {
+      $$('button, input, select, textarea', form).forEach((field) => { field.disabled = busy; });
+    }
+    function saveSession(nextSession) {
+      session = nextSession;
+      if (session) localStorage.setItem('veyra_session', JSON.stringify(session));
+      else localStorage.removeItem('veyra_session');
+    }
+
+    function setAuthMode(mode) {
+      const login = mode === 'login';
+      $('#loginTab').setAttribute('aria-selected', String(login));
+      $('#registerTab').setAttribute('aria-selected', String(!login));
+      $('#loginForm').classList.toggle('hidden', !login);
+      $('#registerForm').classList.toggle('hidden', login);
+      clearMessage($('#authMessage'));
+    }
+    $('#loginTab').addEventListener('click', () => setAuthMode('login'));
+    $('#registerTab').addEventListener('click', () => setAuthMode('register'));
+
+    $$('.segment').forEach((button) => button.addEventListener('click', () => {
+      registerRole = button.dataset.role;
+      $$('.segment').forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
+      const isStore = registerRole === 'store';
+      $('#courierFields').classList.toggle('hidden', isStore);
+      $('#storeNameField').classList.toggle('hidden', !isStore);
+      $('#nameLabel').textContent = isStore ? 'Responsável pela loja' : 'Seu nome';
+    }));
+
+    $('#loginForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      clearMessage($('#authMessage'));
+      setBusy(form, true);
+      try {
+        const data = Object.fromEntries(new FormData(form));
+        const result = await api('/auth/login', { body: data });
+        saveSession(result);
+        form.reset();
+        await enterApp();
+      } catch (error) {
+        showMessage($('#authMessage'), error.message);
+      } finally { setBusy(form, false); }
+    });
+
+    $('#registerForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      clearMessage($('#authMessage'));
+      setBusy(form, true);
+      try {
+        const data = Object.fromEntries(new FormData(form));
+        const payload = {
+          role: registerRole,
+          name: data.name,
+          email: data.email,
+          phone: data.phone || undefined,
+          password: data.password
+        };
+        if (registerRole === 'courier') {
+          payload.vehicle = data.vehicle;
+          payload.electric = form.elements.electric.checked;
+        } else {
+          payload.storeName = data.storeName || data.name;
+        }
+        const result = await api('/auth/register', { body: payload });
+        saveSession(result);
+        form.reset();
+        await enterApp();
+      } catch (error) {
+        showMessage($('#authMessage'), error.message);
+      } finally { setBusy(form, false); }
+    });
+
+    $('#logoutBtn').addEventListener('click', () => {
+      saveSession(null);
+      orders = [];
+      clearInterval(refreshTimer);
+      $('#appPanel').classList.add('hidden');
+      $('#authPanel').classList.remove('hidden');
+      setAuthMode('login');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    async function enterApp() {
+      const { user } = await api('/me');
+      session.user = user;
+      saveSession(session);
+      $('#authPanel').classList.add('hidden');
+      $('#appPanel').classList.remove('hidden');
+      $('#avatar').textContent = (user.storeName || user.name || 'V').trim().charAt(0).toUpperCase();
+      $('#appTitle').textContent = `Olá, ${user.storeName || user.name}!`;
+      const details = [roleLabel[user.role] || user.role, user.email];
+      if (user.role === 'courier' && user.vehicle) details.push(user.electric ? `${user.vehicle} elétrico 🌱` : user.vehicle);
+      $('#sessionMeta').textContent = details.filter(Boolean).join(' · ');
+      $('#storeArea').classList.toggle('hidden', user.role !== 'store');
+      $('#courierArea').classList.toggle('hidden', user.role !== 'courier');
+      $('#adminArea').classList.toggle('hidden', user.role !== 'admin');
+      clearMessage($('#appMessage'));
+      await loadOrders();
+      clearInterval(refreshTimer);
+      refreshTimer = setInterval(() => loadOrders(false), 15000);
+      $('#appPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    async function loadOrders(showError = true) {
+      if (!session?.user) return;
+      try {
+        const result = await api('/orders');
+        orders = result.orders || [];
+        renderOrders();
+        if (session.user.role === 'admin') await loadAdminOverview();
+      } catch (error) {
+        if (showError) showMessage($('#appMessage'), error.message);
+      }
+    }
+    $$('.refresh-orders').forEach((button) => button.addEventListener('click', () => loadOrders()));
+
+    async function loadAdminOverview() {
+      const data = await api('/admin/overview');
+      $('#adminStats').innerHTML = `
+        <div class="stat"><span>Entregadores</span><strong>${data.users.couriers}</strong></div>
+        <div class="stat"><span>Lojas</span><strong>${data.users.stores}</strong></div>
+        <div class="stat"><span>Pedidos</span><strong>${data.orders}</strong></div>
+        <div class="stat"><span>Comissão</span><strong>${money(data.commissionCents)}</strong></div>`;
+    }
+
+    function orderCard(order) {
+      const role = session.user.role;
+      const isOffer = role === 'courier' && order.status === 'open' && !order.courierId;
+      const actions = [];
+      if (isOffer) {
+        actions.push(`<button class="btn" type="button" data-action="accept" data-id="${order.id}">Aceitar entrega</button>`);
+        actions.push(`<button class="btn danger" type="button" data-action="refuse" data-id="${order.id}">Recusar</button>`);
+      }
+      if (role === 'courier' && order.courierId === session.user.id && order.status === 'accepted') {
+        actions.push(`<button class="btn" type="button" data-action="collected" data-id="${order.id}">Já coletei</button>`);
+      }
+      if (role === 'courier' && order.courierId === session.user.id && order.status === 'collected') {
+        actions.push(`<button class="btn" type="button" data-action="delivered" data-id="${order.id}">Entreguei</button>`);
+      }
+      if (role === 'store') {
+        actions.push(`<button class="btn secondary" type="button" data-action="payment" data-id="${order.id}">Ver Pix</button>`);
+        if (order.paymentStatus === 'pending') {
+          actions.push(`<button class="btn" type="button" data-action="mark-paid" data-id="${order.id}">Marcar Pix como pago</button>`);
+        }
+      }
+      if (role === 'admin' && order.paymentStatus === 'marked_paid') {
+        actions.push(`<button class="btn" type="button" data-action="confirm-pix" data-id="${order.id}">Confirmar Pix recebido</button>`);
+      }
+      const created = order.createdAt ? new Date(order.createdAt).toLocaleString('pt-BR') : '';
+      return `
+        <article class="order">
+          <div class="order-top">
+            <div>
+              <div class="payout-label">${role === 'courier' ? 'Você recebe' : 'Total do pedido'}</div>
+              <div class="payout">${money(role === 'courier' ? order.courierPayoutCents : order.totalCents)}</div>
+            </div>
+            <span class="status ${order.paymentStatus === 'pending' ? 'pending' : ''}">${escapeHtml(statusLabel[order.status] || order.status)}</span>
+          </div>
+          <div class="route">
+            <div class="route-point"><span class="dot">1</span><div><span>Coleta</span><strong>${escapeHtml(order.pickup)}</strong></div></div>
+            <div class="route-point"><span class="dot end">2</span><div><span>Entrega</span><strong>${escapeHtml(order.dropoff)}</strong></div></div>
+          </div>
+          ${order.description ? `<p class="muted">${escapeHtml(order.description)}</p>` : ''}
+          <div class="meta">
+            <span>${Number(order.distanceKm).toLocaleString('pt-BR')} km</span>
+            <span>Total ${money(order.totalCents)}</span>
+            <span>Repasse ${money(order.courierPayoutCents)}</span>
+            <span>Comissão ${money(order.commissionCents)}</span>
+            <span>${escapeHtml(paymentLabel[order.paymentStatus] || order.paymentStatus)}</span>
+            ${created ? `<span>${escapeHtml(created)}</span>` : ''}
+          </div>
+          ${actions.length ? `<div class="actions">${actions.join('')}</div>` : ''}
+          <div id="payment-${order.id}"></div>
+        </article>`;
+    }
+
+    function renderOrders() {
+      const role = session.user.role;
+      if (role === 'store') {
+        $('#storeOrders').innerHTML = orders.length
+          ? orders.map(orderCard).join('')
+          : '<div class="empty">Nenhum pedido ainda. Crie a primeira entrega acima.</div>';
+      }
+      if (role === 'courier') {
+        const offers = orders.filter((order) => order.status === 'open' && !order.courierId);
+        const mine = orders.filter((order) => order.courierId === session.user.id);
+        $('#courierOffers').innerHTML = offers.length
+          ? offers.map(orderCard).join('')
+          : '<div class="empty">Nenhuma oferta aberta agora. Atualize em alguns instantes.</div>';
+        $('#courierOrders').innerHTML = mine.length
+          ? mine.map(orderCard).join('')
+          : '<div class="empty">Você ainda não aceitou entregas.</div>';
+      }
+      if (role === 'admin') {
+        $('#adminOrders').innerHTML = orders.length
+          ? orders.map(orderCard).join('')
+          : '<div class="empty">Nenhum pedido criado ainda.</div>';
+      }
+    }
+
+    async function showPayment(orderId, button) {
+      const target = document.getElementById(`payment-${orderId}`);
+      button.disabled = true;
+      try {
+        const payment = await api(`/orders/${encodeURIComponent(orderId)}/payment`);
+        if (!payment.pix) {
+          target.innerHTML = `<div class="payment-box"><strong>Pix ainda não configurado.</strong><br>${escapeHtml(payment.instructions)}</div>`;
+          return;
+        }
+        target.innerHTML = `
+          <div class="payment-box">
+            <strong>Pague ${money(payment.amountCents)} via Pix</strong><br>
+            Recebedor: <strong>${escapeHtml(payment.pix.receiver)}</strong><br>
+            Banco: <strong>${escapeHtml(payment.pix.bank)}</strong>
+            <code class="pix-key">${escapeHtml(payment.pix.key)}</code>
+            <p class="small">Confira recebedor e valor no seu banco antes de confirmar. Depois, toque em “Marcar Pix como pago”. A confirmação é manual pelo admin.</p>
+            <button class="btn secondary small-btn" type="button" data-copy-pix="${escapeHtml(payment.pix.key)}">Copiar chave Pix</button>
+          </div>`;
+      } catch (error) {
+        showMessage($('#appMessage'), error.message);
+      } finally { button.disabled = false; }
+    }
+
+    document.addEventListener('click', async (event) => {
+      const copyButton = event.target.closest('[data-copy-pix]');
+      if (copyButton) {
+        try {
+          await navigator.clipboard.writeText(copyButton.dataset.copyPix);
+          showMessage($('#appMessage'), 'Chave Pix copiada.', 'success');
+        } catch {
+          showMessage($('#appMessage'), 'Não consegui copiar automaticamente. Selecione a chave na tela.');
+        }
+        return;
+      }
+      const button = event.target.closest('[data-action]');
+      if (!button || !session) return;
+      const { action, id } = button.dataset;
+      if (action === 'payment') return showPayment(id, button);
+      button.disabled = true;
+      clearMessage($('#appMessage'));
+      try {
+        if (action === 'accept') await api(`/orders/${id}/accept`, { body: {} });
+        if (action === 'refuse') await api(`/orders/${id}/refuse`, { body: {} });
+        if (action === 'collected' || action === 'delivered') {
+          await api(`/orders/${id}/status`, { body: { status: action } });
+        }
+        if (action === 'mark-paid') await api(`/orders/${id}/pix/mark-paid`, { body: {} });
+        if (action === 'confirm-pix') await api(`/orders/${id}/pix/confirm`, { body: {} });
+        showMessage($('#appMessage'), 'Atualizado com sucesso.', 'success');
+        await loadOrders();
+      } catch (error) {
+        showMessage($('#appMessage'), error.message);
+        button.disabled = false;
+      }
+    });
+
+    function parseDistance(value) {
+      return Number(String(value || '').trim().replace(',', '.'));
+    }
+    async function updateQuote() {
+      const distanceKm = parseDistance($('#distanceInput').value);
+      const box = $('#quoteBox');
+      if (!Number.isFinite(distanceKm) || distanceKm <= 0) {
+        box.innerHTML = '<span>Informe a distância para ver o preço.</span>';
+        return null;
+      }
+      try {
+        const quote = await api(`/quote?distanceKm=${encodeURIComponent(distanceKm)}`);
+        box.innerHTML = `
+          <span>Total estimado</span>
+          <strong>${money(quote.totalCents)}</strong>
+          <div class="quote-grid">
+            <div><span>Distância</span><b>${Number(quote.distanceKm).toLocaleString('pt-BR')} km</b></div>
+            <div><span>Entregador</span><b>${money(quote.courierPayoutCents)}</b></div>
+            <div><span>Comissão</span><b>${money(quote.commissionCents)}</b></div>
+          </div>`;
+        return quote;
+      } catch (error) {
+        box.innerHTML = `<span>${escapeHtml(error.message)}</span>`;
+        return null;
+      }
+    }
+    $('#distanceInput').addEventListener('input', () => {
+      clearTimeout(quoteTimer);
+      quoteTimer = setTimeout(updateQuote, 350);
+    });
+
+    $('#orderForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const data = Object.fromEntries(new FormData(form));
+      const distanceKm = parseDistance(data.distanceKm);
+      clearMessage($('#appMessage'));
+      setBusy(form, true);
+      try {
+        await api('/orders', {
+          body: {
+            pickup: data.pickup,
+            dropoff: data.dropoff,
+            description: data.description || '',
+            distanceKm
+          }
+        });
+        form.reset();
+        $('#quoteBox').innerHTML = '<span>Informe a distância para ver o preço.</span>';
+        showMessage($('#appMessage'), 'Pedido criado. Ele já aparece para entregadores cadastrados.', 'success');
+        await loadOrders();
+      } catch (error) {
+        showMessage($('#appMessage'), error.message);
+      } finally { setBusy(form, false); }
+    });
+
+    $$('.legal-link').forEach((button) => button.addEventListener('click', async () => {
+      const type = button.dataset.legal;
+      try {
+        const data = await api(type === 'terms' ? '/terms' : '/privacy');
+        $('#legalTitle').textContent = type === 'terms' ? 'Termos do piloto' : 'Privacidade do piloto';
+        $('#legalText').textContent = type === 'terms' ? data.terms : data.privacy;
+        $('#legalDialog').showModal();
+      } catch (error) {
+        showMessage(session ? $('#appMessage') : $('#authMessage'), error.message);
+      }
+    }));
+
+    async function loadSettings() {
+      try {
+        const settings = await api('/settings');
+        const pixText = settings.pixConfigured
+          ? ` Pix manual para ${settings.pixReceiver} (${settings.pixBank}).`
+          : ' Pix ainda não configurado no servidor.';
+        $('#settingsLine').textContent = `Tarifa base R$ 5,00 + R$ 1,90/km · mínimo R$ 10,00 · comissão 25%.${pixText}`;
+      } catch { /* A tarifa fixa já está visível na página. */ }
+    }
+
+    loadSettings();
+    if (session?.token) {
+      enterApp().catch(() => {
+        saveSession(null);
+        $('#appPanel').classList.add('hidden');
+        $('#authPanel').classList.remove('hidden');
+      });
+    }
+  </script>
+</body>
+</html>
