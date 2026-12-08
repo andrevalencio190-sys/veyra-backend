@@ -1,0 +1,1 @@
+{"description":"Base de backend público do piloto Veyra (sem dependências externas)","engines":{"node":">=20"},"name":"veyra-backend","private":true,"scripts":{"start":"node src/server.js","test":"node --test"},"type":"module","version":"0.1.0"}
