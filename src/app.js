@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { hashPassword, signToken, verifyPassword, verifyToken } from './auth.js';
 import { PRICING, quotePrice } from './pricing.js';
@@ -9,6 +10,12 @@ export const PRIVACY_SUMMARY = `Privacidade (resumo, LGPD): coletamos apenas dad
 
 const ROLES = ['courier', 'store', 'admin'];
 const publicUser = ({ passwordHash, ...u }) => u;
+let indexHtml = '';
+try {
+  indexHtml = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+} catch {
+  indexHtml = '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Veyra</title><p>Veyra — piloto em estruturação.</p>';
+}
 
 export function createApp(options = {}) {
   const store = options.store || new JsonStore(options.dataFile || null);
@@ -55,6 +62,10 @@ export function createApp(options = {}) {
       const path = url.pathname;
       const method = req.method;
 
+      if (method === 'GET' && (path === '/' || path === '/index.html')) {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
+        return res.end(indexHtml);
+      }
       if (method === 'GET' && path === '/health') return send(res, 200, { ok: true, service: 'veyra-backend' });
       if (method === 'GET' && path === '/terms') return send(res, 200, { terms: TERMS_SUMMARY });
       if (method === 'GET' && path === '/privacy') return send(res, 200, { privacy: PRIVACY_SUMMARY });
